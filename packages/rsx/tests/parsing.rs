@@ -1,5 +1,5 @@
 use dioxus_rsx::CallBody;
-use quote::ToTokens;
+use quote::{quote, ToTokens};
 
 use prettier_please::PrettyUnparse;
 
@@ -202,4 +202,29 @@ fn braced_expressions() {
     };
 
     let _cb: CallBody = syn::parse2(item).unwrap();
+}
+
+/// A key that can't work fails the build wherever it sits, rather than being dropped.
+#[test]
+fn an_invalid_key_is_a_compile_error() {
+    let expansion = |tokens| {
+        syn::parse2::<CallBody>(tokens)
+            .unwrap()
+            .lower_nested_keys()
+            .to_token_stream()
+            .to_string()
+    };
+
+    for tokens in [
+        quote! { Item { key: "fixed" } },
+        quote! { div { Item { key: "fixed" } } },
+        quote! { div { Item { key: some_variable } } },
+        quote! { div { p { key: some_variable } } },
+        quote! { Wrapper { div { Item { key: some_variable } } } },
+        quote! { if show { div { Item { key: some_variable } } } },
+    ] {
+        let source = tokens.to_string();
+        assert!(expansion(tokens).contains("compile_error"), "{source}");
+    }
+    assert!(!expansion(quote! { div { Item { key: "{id}" } } }).contains("compile_error"));
 }
