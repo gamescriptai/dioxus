@@ -290,6 +290,7 @@ impl VirtualDom {
         let render_fn = root.fn_ptr();
         let props = VProps::new(root, |_, _| true, root_props, "Root");
         Self::new_with_component(VComponent {
+            key: None,
             name: "root",
             render_fn,
             props: Box::new(props),

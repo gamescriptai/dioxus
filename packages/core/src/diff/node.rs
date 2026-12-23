@@ -295,6 +295,22 @@ impl VNode {
             let mount = self.mount.take();
             // Remove the mount information
             dom.runtime.mounts.borrow_mut().remove(mount.0);
+        } else {
+            // The node lives on in the background. Its element ids are free for other nodes now, so
+            // forget them, or removing this node later would free them again.
+            let mut mounts = dom.runtime.mounts.borrow_mut();
+            let mount = &mut mounts[mount.0];
+            mount.root_ids.fill(ElementId(0));
+            mount.mounted_attributes.fill(ElementId(0));
+            for (id, node) in mount
+                .mounted_dynamic_nodes
+                .iter_mut()
+                .zip(&self.dynamic_nodes)
+            {
+                if matches!(node, DynamicNode::Text(_) | DynamicNode::Placeholder(_)) {
+                    *id = usize::MAX;
+                }
+            }
         }
     }
 
