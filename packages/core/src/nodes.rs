@@ -535,6 +535,9 @@ pub struct VComponent {
     /// The raw pointer to the render function
     pub(crate) render_fn: usize,
 
+    /// The key from rsx. A component with a new key is a new component
+    pub(crate) key: Option<String>,
+
     /// The props for this component
     pub(crate) props: BoxedAnyProps,
 }
@@ -545,6 +548,7 @@ impl Clone for VComponent {
             name: self.name,
             props: self.props.duplicate(),
             render_fn: self.render_fn,
+            key: self.key.clone(),
         }
     }
 }
@@ -570,8 +574,16 @@ impl VComponent {
         VComponent {
             render_fn,
             name: fn_name,
+            key: None,
             props,
         }
+    }
+
+    /// Set the key, which `rsx!` does for `Component { key: "{id}" }`
+    #[doc(hidden)]
+    pub fn with_key(mut self, key: String) -> Self {
+        self.key = Some(key);
+        self
     }
 
     /// Get the [`ScopeId`] this node is mounted to if it's mounted

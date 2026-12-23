@@ -527,10 +527,6 @@ impl AppServer {
                         continue;
                     };
 
-                    // The macro lowers its calls the same way, so the templates here match the running app's
-                    let old_call_body = old_call_body.lower_nested_keys();
-                    let new_call_body = new_call_body.lower_nested_keys();
-
                     // Format the template location, normalizing the path
                     let file_name: String = local_path
                         .components()

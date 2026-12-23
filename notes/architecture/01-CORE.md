@@ -129,7 +129,7 @@ pub struct EventMetadata {
 `diff_scope()` gets old/new VNodes and calls `old.diff_node(new, dom, mutations)`
 
 ### VNode Diffing
-- **Template Check**: Different templates or keys → replace entire subtree
+- **Template Check**: Different templates → replace entire subtree
 - **Identity Check**: Same pointer → skip
 - **Attribute Diffing**: `diff_attributes()` for dynamic attrs
 - **Dynamic Node Diffing**: Recursively diff each dynamic node
@@ -138,7 +138,7 @@ pub struct EventMetadata {
 - Text → Text: `diff_vtext()` updates content
 - Placeholder → Placeholder: No-op
 - Fragment → Fragment: Recursively diff children
-- Component → Component: Check render fn, then memoize props
+- Component → Component: Check render fn and key, then memoize props
 - Type Change: Remove old, create new
 
 ### Keyed List Diffing

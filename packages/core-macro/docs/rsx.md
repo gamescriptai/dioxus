@@ -169,7 +169,9 @@ rsx! {
 
 ## Keys
 
-A `key` says which item a node stands for. In a list, it lets a node follow its item when the order changes. Anywhere, a new key replaces the node: components in it start over with fresh state, and CSS animations on it play again.
+A `key` says which item a node stands for. In a list, it lets a node follow its item when the order changes.
+
+On a component, a new key also starts it over with fresh state, wherever the component sits:
 
 ```rust, no_run
 # use dioxus::prelude::*;
@@ -184,7 +186,7 @@ rsx! {
 };
 ```
 
-A block of several nodes has one key, on its first node.
+On an element, a key only works on the first node of a `for` or `if` block, or of a component's children.
 
 ## Raw Expressions
 

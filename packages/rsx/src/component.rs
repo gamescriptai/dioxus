@@ -95,17 +95,27 @@ impl ToTokens for Component {
         // Make sure we emit any errors
         let diagnostics = &self.diagnostics;
 
+        // The key is created before the props, which might take a value it borrows
+        let (create_key, with_key) = match self.get_key() {
+            Some(key) => (
+                quote! { let __component_key = ::std::string::ToString::to_string(&#key); },
+                quote! { .with_key(__component_key) },
+            ),
+            None => Default::default(),
+        };
+
         tokens.append_all(quote! {
             dioxus_core::DynamicNode::Component({
 
                 // todo: ensure going through the trait actually works
                 // we want to avoid importing traits
                 use dioxus_core::Properties;
+                #create_key
                 let __comp = ({
                     #props
                 }).into_vcomponent(
                     #name #generics,
-                );
+                )#with_key;
                 #diagnostics
                 __comp
             })

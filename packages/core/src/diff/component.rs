@@ -132,8 +132,8 @@ impl VNode {
         dom: &mut VirtualDom,
         to: Option<&mut impl WriteMutations>,
     ) {
-        // Replace components that have different render fns
-        if old.render_fn != new.render_fn {
+        // Replace components that have different render fns or keys
+        if old.render_fn != new.render_fn || old.key != new.key {
             return self.replace_vcomponent(mount, idx, new, parent, dom, to);
         }
 

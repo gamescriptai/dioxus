@@ -28,11 +28,8 @@ impl VNode {
                 || to.is_none()
         );
 
-        // If the templates are different, we need to replace the entire template.
-        //
-        // A different key means a different node, so it is replaced too. List diffing only pairs nodes
-        // with equal keys, but a component's root and a suspense boundary's children come here directly.
-        if self.template != new.template || self.key != new.key {
+        // If the templates are different, we need to replace the entire template
+        if self.template != new.template {
             let mount_id = self.mount.get();
             let parent = dom.get_mounted_parent(mount_id);
             return self.replace(std::slice::from_ref(new), parent, dom, to);
@@ -298,6 +295,22 @@ impl VNode {
             let mount = self.mount.take();
             // Remove the mount information
             dom.runtime.mounts.borrow_mut().remove(mount.0);
+        } else {
+            // The node lives on in the background. Its element ids are free for other nodes now, so
+            // forget them, or removing this node later would free them again.
+            let mut mounts = dom.runtime.mounts.borrow_mut();
+            let mount = &mut mounts[mount.0];
+            mount.root_ids.fill(ElementId(0));
+            mount.mounted_attributes.fill(ElementId(0));
+            for (id, node) in mount
+                .mounted_dynamic_nodes
+                .iter_mut()
+                .zip(&self.dynamic_nodes)
+            {
+                if matches!(node, DynamicNode::Text(_) | DynamicNode::Placeholder(_)) {
+                    *id = usize::MAX;
+                }
+            }
         }
     }
 

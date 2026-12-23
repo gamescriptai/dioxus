@@ -1,9 +1,11 @@
-//! A node with a new key is a new node, wherever the key sits: it is replaced, and the components in it
-//! start over.
+//! A component with a new key is a new component, wherever it sits: it starts over with fresh state.
 
 use dioxus::prelude::*;
-use dioxus_core::{generation, NoOpMutations};
-use std::{cell::RefCell, collections::BTreeMap};
+use dioxus_core::{generation, Mutation, NoOpMutations};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+};
 
 thread_local! {
     /// How many times each named [`Probe`] mounted.
@@ -14,22 +16,16 @@ thread_local! {
 #[component]
 fn Probe(name: &'static str, n: usize) -> Element {
     use_hook(|| MOUNTS.with_borrow_mut(|mounts| *mounts.entry(name).or_default() += 1));
-    rsx! { "{n}" }
-}
-
-#[component]
-fn KeyedComponentRoot(n: usize) -> Element {
     rsx! {
-        Probe { key: "{n}", name: "component as a component's root", n }
+        div { "{n}" }
     }
 }
 
 #[component]
-fn KeyedElementRoot(n: usize) -> Element {
+fn KeyedRoot(n: usize) -> Element {
     rsx! {
-        div { key: "{n}",
-            Probe { name: "element as a component's root", n }
-        }
+        Probe { key: "{n}", name: "a component's root", n }
+        Probe { name: "sibling of a keyed root", n }
     }
 }
 
@@ -59,38 +55,33 @@ fn mounts_over_three_renders(app: fn() -> Element) -> BTreeMap<&'static str, usi
 }
 
 #[test]
-fn a_new_key_replaces_the_node_wherever_it_sits() {
-    let mounts = mounts_over_three_renders(|| {
+fn a_new_key_remounts_the_component_wherever_it_sits() {
+    let mut mounts = mounts_over_three_renders(|| {
         let n = generation();
         let variable = rsx! {
             Probe { key: "{n}", name: "rsx variable", n }
         };
         rsx! {
-            KeyedComponentRoot { n }
-            KeyedElementRoot { n }
-            div {
-                Probe { key: "{n}", name: "component in an element", n }
-            }
+            KeyedRoot { n }
             div {
                 "a sibling before it"
-                p { key: "{n}",
-                    Probe { name: "element in an element", n }
-                }
-            }
-            div {
-                section { key: "{n}",
-                    Wrapper {
-                        div {
-                            Probe { key: "{n}", name: "in an element of a component's children", n }
-                        }
-                    }
-                }
+                Probe { key: "{n}", name: "in an element", n }
+                Probe { key: "{n}", name: "in an element, with the same key", n }
             }
             Wrapper {
                 Probe { key: "{n}", name: "component's children", n }
             }
+            Wrapper {
+                div {
+                    Probe { key: "{n}", name: "in an element of a component's children", n }
+                }
+            }
             SuspenseBoundary { fallback: |_| rsx! {},
                 Probe { key: "{n}", name: "suspense boundary's children", n }
+            }
+            SuspenseBoundary { fallback: |_| rsx! { "loading" },
+                Probe { key: "{n}", name: "suspended", n }
+                Suspends {}
             }
             if true {
                 div {
@@ -104,38 +95,20 @@ fn a_new_key_replaces_the_node_wherever_it_sits() {
         }
     });
 
+    // The key belongs to its own component, so the one next to it keeps its state
+    assert_eq!(mounts.remove("sibling of a keyed root"), Some(1));
     assert_eq!(mounts.len(), 10);
     assert!(mounts.values().all(|&count| count == 3), "{mounts:#?}");
 }
 
 #[test]
-fn a_new_key_replaces_a_suspended_node() {
-    let mounts = mounts_over_three_renders(|| {
-        let n = generation();
-        rsx! {
-            SuspenseBoundary { fallback: |_| rsx! { "loading" },
-                div { key: "{n}",
-                    Probe { name: "suspended", n }
-                    Suspends {}
-                }
-            }
-        }
-    });
-
-    assert_eq!(mounts["suspended"], 3);
-}
-
-#[test]
-fn the_same_key_keeps_the_node() {
+fn the_same_key_keeps_the_component() {
     let mounts = mounts_over_three_renders(|| {
         let n = generation();
         let id = "same";
         rsx! {
             div {
-                Probe { key: "{id}", name: "component in an element", n }
-                p { key: "{id}",
-                    Probe { name: "element in an element", n }
-                }
+                Probe { key: "{id}", name: "in an element", n }
             }
             SuspenseBoundary { fallback: |_| rsx! {},
                 Probe { key: "{id}", name: "suspense boundary's children", n }
@@ -143,29 +116,68 @@ fn the_same_key_keeps_the_node() {
         }
     });
 
-    assert_eq!(mounts.len(), 3);
+    assert_eq!(mounts.len(), 2);
     assert!(mounts.values().all(|&count| count == 1), "{mounts:#?}");
 }
 
-/// What the renderer gets: the old element goes and a new one takes its place.
+/// The key is read before the props, so a prop can take the value the key was made from.
 #[test]
-fn a_new_key_replaces_the_element_in_the_dom() {
+fn a_prop_can_take_the_value_in_the_key() {
+    #[component]
+    fn Item(name: String) -> Element {
+        rsx! { "{name}" }
+    }
+
     let mut dom = VirtualDom::new(|| {
-        let n = generation();
+        let name = "item".to_string();
         rsx! {
             div {
-                p { key: "{n}", "text" }
+                Item { key: "{name}", name }
             }
         }
     });
     dom.rebuild_in_place();
-    dom.mark_dirty(ScopeId::APP);
-    let edits = dom.render_immediate_to_vec().edits;
-    assert!(
-        edits
-            .iter()
-            .any(|edit| matches!(edit, dioxus_core::Mutation::ReplaceWith { .. })),
-        "{edits:#?}"
-    );
-    assert_eq!(dioxus_ssr::render(&dom), "<div><p>text</p></div>");
+    assert_eq!(dioxus_ssr::render(&dom), "<div>item</div>");
+}
+
+/// A node's element ids are freed when suspense moves it to the background, and other elements take them.
+/// Removing the node later must not free them again.
+#[test]
+fn removing_a_suspended_node_keeps_other_elements_ids() {
+    // Every element is static and at the top level, so each id in the edits is one element on the page
+    let mut dom = VirtualDom::new(|| {
+        let n = generation();
+        let id = if n < 3 { "first" } else { "second" };
+        rsx! {
+            SuspenseBoundary { fallback: |_| rsx! { b { "loading" } },
+                Probe { key: "{id}", name: "suspended", n: 0 }
+                if (1..8).contains(&n) {
+                    Suspends {}
+                }
+            }
+            for row in 0..n.saturating_sub(1) * 4 {
+                i { key: "{row}", "row" }
+            }
+        }
+    });
+
+    let mut on_page = BTreeSet::new();
+    let mut apply = |edits: Vec<Mutation>| {
+        for edit in edits {
+            match edit {
+                Mutation::LoadTemplate { id, .. } | Mutation::CreatePlaceholder { id } => {
+                    assert!(on_page.insert(id), "{id:?} is used by two elements");
+                }
+                Mutation::ReplaceWith { id, .. } | Mutation::Remove { id } => {
+                    assert!(on_page.remove(&id), "{id:?} is not on the page");
+                }
+                _ => {}
+            }
+        }
+    };
+    apply(dom.rebuild_to_vec().edits);
+    for _ in 0..10 {
+        dom.mark_dirty(ScopeId::APP);
+        apply(dom.render_immediate_to_vec().edits);
+    }
 }

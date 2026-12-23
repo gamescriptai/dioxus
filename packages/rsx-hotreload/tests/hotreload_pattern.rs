@@ -1286,25 +1286,3 @@ fn valid_spread() {
 
     assert!(valid);
 }
-
-/// A keyed node in an element is a template of its own, so its edits reload as that template.
-#[test]
-fn keyed_node_in_an_element_hot_reloads() {
-    let lowered = |tokens| syn::parse2::<CallBody>(tokens).unwrap().lower_nested_keys();
-    let old = lowered(quote! {
-        div {
-            p { key: "{id}", "before {id}" }
-        }
-    });
-    let new = lowered(quote! {
-        div {
-            p { key: "{id}", "after {id}" }
-        }
-    });
-
-    let templates = hotreload_callbody::<Mock>(&old, &new)
-        .expect("an edit to a keyed node's text should hot reload");
-    assert_eq!(templates.len(), 2);
-    assert!(templates[&0].key.is_none());
-    assert!(templates[&1].key.is_some());
-}
