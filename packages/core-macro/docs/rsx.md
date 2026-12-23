@@ -167,6 +167,25 @@ rsx! {
 };
 ```
 
+## Keys
+
+A `key` says which item a node stands for. In a list, it lets a node follow its item when the order changes. Anywhere, a new key replaces the node: components in it start over with fresh state, and CSS animations on it play again.
+
+```rust, no_run
+# use dioxus::prelude::*;
+# #[component]
+# fn Profile(user_id: usize) -> Element { rsx! {} }
+let user_id = 1;
+rsx! {
+    div {
+        // Another user gets a new `Profile`, not the last user's state
+        Profile { key: "{user_id}", user_id }
+    }
+};
+```
+
+A block of several nodes has one key, on its first node.
+
 ## Raw Expressions
 
 You can include raw expressions inside your markup inside curly braces. Your expression must implement the [`IntoDynNode`](https://docs.rs/dioxus-core/latest/dioxus_core/trait.IntoDynNode.html) trait:

@@ -28,8 +28,11 @@ impl VNode {
                 || to.is_none()
         );
 
-        // If the templates are different, we need to replace the entire template
-        if self.template != new.template {
+        // If the templates are different, we need to replace the entire template.
+        //
+        // A different key means a different node, so it is replaced too. List diffing only pairs nodes
+        // with equal keys, but a component's root and a suspense boundary's children come here directly.
+        if self.template != new.template || self.key != new.key {
             let mount_id = self.mount.get();
             let parent = dom.get_mounted_parent(mount_id);
             return self.replace(std::slice::from_ref(new), parent, dom, to);

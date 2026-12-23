@@ -255,6 +255,22 @@ impl TemplateBody {
         body
     }
 
+    /// This body with every keyed node nested in an element moved into a template of its own.
+    ///
+    /// See [`CallBody::lower_nested_keys`](crate::CallBody::lower_nested_keys).
+    pub(crate) fn lower_nested_keys(self) -> Self {
+        let roots = self
+            .roots
+            .into_iter()
+            .map(BodyNode::lower_nested_keys)
+            .collect();
+        Self {
+            // The roots keep their keys, so parsing already reported everything `new` would report again
+            diagnostics: self.diagnostics,
+            ..Self::new(roots)
+        }
+    }
+
     /// Normalize the Template body for rendering. If the body is completely empty, insert a placeholder node
     pub fn normalized(&self) -> Self {
         // If the nodes are completely empty, insert a placeholder node

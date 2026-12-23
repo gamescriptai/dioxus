@@ -8,7 +8,7 @@ use syn::{
     Expr, Result, Token,
 };
 
-use crate::TemplateBody;
+use crate::{BodyNode, TemplateBody};
 
 #[non_exhaustive]
 #[derive(PartialEq, Eq, Clone, Debug)]
@@ -24,6 +24,33 @@ pub struct IfChain {
 }
 
 impl IfChain {
+    /// `if true { node }`, which renders `node` as a template of its own.
+    pub(crate) fn always(node: BodyNode) -> Self {
+        let span = node.span();
+        Self {
+            if_token: Token![if](span),
+            cond: Box::new(syn::parse_quote_spanned!(span=> true)),
+            then_brace: Brace(span),
+            then_branch: TemplateBody::new(vec![node]),
+            else_if_branch: None,
+            else_brace: None,
+            else_branch: None,
+            dyn_idx: DynIdx::default(),
+        }
+    }
+
+    /// This chain with every keyed node nested in an element moved into a template of its own.
+    pub(crate) fn lower_nested_keys(self) -> Self {
+        Self {
+            then_branch: self.then_branch.lower_nested_keys(),
+            else_if_branch: self
+                .else_if_branch
+                .map(|chain| Box::new(chain.lower_nested_keys())),
+            else_branch: self.else_branch.map(TemplateBody::lower_nested_keys),
+            ..self
+        }
+    }
+
     pub fn for_each_branch(&self, f: &mut impl FnMut(&TemplateBody)) {
         f(&self.then_branch);
 

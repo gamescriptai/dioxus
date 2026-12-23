@@ -177,6 +177,37 @@ impl BodyNode {
         }
     }
 
+    /// This node with every keyed node nested in an element moved into a template of its own.
+    pub(crate) fn lower_nested_keys(self) -> Self {
+        match self {
+            Self::Element(mut el) => {
+                el.children = el
+                    .children
+                    .into_iter()
+                    .map(|child| {
+                        let child = child.lower_nested_keys();
+                        if child.key().is_some() {
+                            Self::IfChain(IfChain::always(child))
+                        } else {
+                            child
+                        }
+                    })
+                    .collect();
+                Self::Element(el)
+            }
+            Self::Component(mut comp) => {
+                comp.children = comp.children.lower_nested_keys();
+                Self::Component(comp)
+            }
+            Self::ForLoop(mut floop) => {
+                floop.body = floop.body.lower_nested_keys();
+                Self::ForLoop(floop)
+            }
+            Self::IfChain(chain) => Self::IfChain(chain.lower_nested_keys()),
+            node @ (Self::Text(_) | Self::RawExpr(_)) => node,
+        }
+    }
+
     pub(crate) fn key(&self) -> Option<&AttributeValue> {
         match self {
             Self::Element(el) => el.key(),

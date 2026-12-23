@@ -70,6 +70,19 @@ impl CallBody {
         Self::parse(input)
     }
 
+    /// Give every keyed node nested in an element a template of its own, so a new key replaces the node.
+    ///
+    /// A template has one key, its first root's. A key on a node further down has nowhere to go and would
+    /// be dropped without a warning.
+    ///
+    /// Anything that compiles or hot reloads a macro call needs this, and both must see the same templates.
+    /// Formatters don't: they print the call as it was written.
+    pub fn lower_nested_keys(self) -> Self {
+        let mut lowered = Self::new(self.body.lower_nested_keys());
+        lowered.span = self.span;
+        lowered
+    }
+
     /// With the entire knowledge of the macro call, wire up location information for anything hotreloading
     /// specific. It's a little bit simpler just to have a global id per callbody than to try and track it
     /// relative to each template, though we could do that if we wanted to.

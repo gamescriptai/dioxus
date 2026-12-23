@@ -28,7 +28,7 @@ pub fn derive_props(input: TokenStream) -> TokenStream {
 pub fn rsx(tokens: TokenStream) -> TokenStream {
     match syn::parse::<rsx::CallBody>(tokens) {
         Err(err) => err.to_compile_error().into(),
-        Ok(body) => body.into_token_stream().into(),
+        Ok(body) => body.lower_nested_keys().into_token_stream().into(),
     }
 }
 
