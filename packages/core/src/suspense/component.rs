@@ -630,8 +630,14 @@ impl SuspenseContext {
         else {
             return;
         };
-        // Remove the suspended nodes
-        if let Some(node) = scope.take_suspended_nodes() {
+        // Remove the suspended nodes. If they only move to the background, the boundary has to keep
+        // them, or nothing would remove their components later.
+        let suspended_nodes = if destroy_component_state {
+            scope.take_suspended_nodes()
+        } else {
+            scope.suspended_nodes()
+        };
+        if let Some(node) = suspended_nodes {
             node.remove_node_inner(dom, None::<&mut M>, destroy_component_state, None)
         }
     }

@@ -345,11 +345,9 @@ fn MyComponent() -> Element {{
 
     /// Check if we should render a scope
     pub(crate) fn scope_should_render(&self, scope_id: ScopeId) -> bool {
-        // If there are no suspended futures, we know the scope is not  and we can skip context checks
-        if self.suspended_tasks.get() == 0 {
-            return true;
-        }
-
+        // Don't skip this check when no task is suspended any more: a boundary that just stopped
+        // loading keeps its content in the background until the boundary itself renders again.
+        //
         // If any boundary above this scope is currently rendered as suspended, this scope's
         // rendered state only exists in the background (it was created without a writer), so
         // it must not emit mutations. Checking only the nearest boundary is not enough: a
